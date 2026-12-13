@@ -46,6 +46,10 @@ h2{margin:0;font-size:19px;line-height:1.3;font-weight:800}
 .chart-text{fill:#fff;font-family:"Microsoft YaHei","PingFang SC",Arial,sans-serif}
 .suggestions{margin-top:14px}
 .reco-tag{display:inline-block;padding:2px 7px;margin-left:5px;border-radius:999px;background:rgba(255,255,255,.18);font-size:11px;vertical-align:middle}
+.focus-advice{grid-column:1/-1;padding:12px 14px;border:1px solid rgba(255,255,255,.36);border-left:5px solid #39d98a;border-radius:9px;background:rgba(53,23,101,.7);display:grid;gap:5px;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.focus-advice strong{font-size:14px;color:#fff}
+.focus-advice.pause{border-left-color:#ff7a1a}
+.upload-mode .primary-grid{grid-template-columns:minmax(0,1fr)}
 .empty{padding:28px 12px;text-align:center;font-weight:800}
 .footer{padding:16px 4px;text-align:center;font-size:12px;color:#fff}
 .tooltip{position:fixed;z-index:100;display:none;max-width:min(320px,calc(100vw - 20px));padding:10px 12px;border:1px solid var(--yellow);border-radius:8px;background:#261133;color:#fff;box-shadow:0 10px 24px rgba(25,4,40,.45);pointer-events:none;font-size:12px}
@@ -129,6 +133,7 @@ h2{margin:0;font-size:19px;line-height:1.3;font-weight:800}
 <script>
 "use strict";
 const PAYLOAD=__DASHBOARD_PAYLOAD__;
+const uploadMode=PAYLOAD.mode==="upload";
 const sites=PAYLOAD.sites;
 const dateWindows=PAYLOAD.dateWindows;
 const profiles=PAYLOAD.profiles;
@@ -150,6 +155,7 @@ function setOptions(select,items,value,allLabel="全部"){
   return select.value;
 }
 function renderFilters(){
+  if(uploadMode)return;
   const windowDef=dateWindows.find(item=>item.key===state.date);
   el("scopeDate").textContent="统计日期："+state.date+"（"+windowDef.start+" 至 "+windowDef.end+"）";
   const country=state.site?sites.find(s=>s.code===state.site)?.country:"全部国家";
@@ -166,6 +172,7 @@ function renderFilters(){
   el("activeCount").textContent="已启用 "+[state.portfolio,state.campaign,state.group].filter(Boolean).length+" 项";
 }
 function filteredRows(){
+  if(uploadMode)return rows;
   return rows.filter(r=>r.window===state.date&&(!state.site||r.site===state.site)&&(!state.store||r.profile===state.store)&&(!state.portfolio||r.portfolio===state.portfolio)&&(!state.campaign||r.campaign===state.campaign)&&(!state.group||r.group===state.group));
 }
 function aggregateTerms(source){
@@ -204,7 +211,7 @@ function campaignAgg(source){
   const map=new Map();
   for(const r of source){
     if(!map.has(r.campaignKey))map.set(r.campaignKey,{key:r.campaignKey,name:r.campaign,portfolio:r.portfolio,clicks:0,spends:0,weighted:0,groups:new Set(),badSpend:false,badCvr:false,incompleteIdentity:r.incompleteIdentity});
-    const x=map.get(r.campaignKey);x.clicks+=r.clicks;if(r.spends===null)x.badSpend=true;else x.spends+=r.spends;if(r.clicks>0&&r.cvr===null)x.badCvr=true;else if(r.cvr!==null)x.weighted+=r.clicks*r.cvr;x.groups.add(r.group);
+    const x=map.get(r.campaignKey);x.clicks+=r.clicks;if(r.spends===null)x.badSpend=true;else x.spends+=r.spends;if(r.clicks>0&&r.cvr===null)x.badCvr=true;else if(r.cvr!==null)x.weighted+=r.clicks*r.cvr;x.groups.add(r.group);x.incompleteIdentity ||= r.incompleteIdentity;
   }
   return [...map.values()].map(x=>({...x,spends:x.badSpend?null:x.spends,cvr:x.clicks&&!x.badCvr?x.weighted/x.clicks:null}))
     .sort((a,b)=>b.clicks-a.clicks||a.name.localeCompare(b.name,"zh-CN"));
@@ -214,7 +221,7 @@ let pinnedNode=null;
 function hideTooltip(force=false){if(pinnedNode&&!force)return;tooltip.style.display="none";tooltip.setAttribute("aria-hidden","true");}
 function showTooltip(info,event,node){
   el("tipTitle").textContent=info.name;
-  el("tipBody").textContent=info.shop+" · "+info.site+"｜"+info.portfolio+"｜"+fmtInt(info.clicks)+" 点击｜"+info.currency+" "+fmtMoney(info.spends)+" 花费｜"+fmtRate(info.cvr,info.clicks)+" 点击加权转化率";
+  el("tipBody").textContent=info.shop+(uploadMode?"":" · "+info.site)+"｜"+info.portfolio+"｜"+fmtInt(info.clicks)+" 点击｜"+info.currency+" "+fmtMoney(info.spends)+" 花费｜"+fmtRate(info.cvr,info.clicks)+" 点击加权转化率";
   tooltip.style.display="block";tooltip.setAttribute("aria-hidden","false");
   const rect=node.getBoundingClientRect();
   const anchorX=event&&Number.isFinite(event.clientX)?event.clientX:rect.left+rect.width/2;
@@ -226,7 +233,7 @@ function showTooltip(info,event,node){
 function bindTip(node,info){
   node.classList.add("chart-hit");node.setAttribute("tabindex","0");
   node.setAttribute("role","button");
-  node.setAttribute("aria-label",info.shop+" "+info.site+" "+info.portfolio+" "+info.name+"，点击 "+info.clicks+"，花费 "+info.currency+" "+fmtMoney(info.spends)+"，点击加权转化率 "+fmtRate(info.cvr,info.clicks));
+  node.setAttribute("aria-label",info.shop+" "+(uploadMode?"":info.site+" ")+info.portfolio+" "+info.name+"，点击 "+info.clicks+"，花费 "+info.currency+" "+fmtMoney(info.spends)+"，点击加权转化率 "+fmtRate(info.cvr,info.clicks));
   node.addEventListener("mouseenter",event=>{if(!pinnedNode)showTooltip(info,event,node);});
   node.addEventListener("mousemove",event=>{if(!pinnedNode)showTooltip(info,event,node);});
   node.addEventListener("mouseleave",hideTooltip);
@@ -275,17 +282,46 @@ function drawChart(profile,items){
   scroll.append(chart);scroll.addEventListener("scroll",()=>{pinnedNode=null;hideTooltip(true);},{passive:true});
   return scroll;
 }
+function recommendationDecision(items){
+  const active=items.filter(x=>x.clicks>0);
+  const total=active.reduce((n,x)=>n+x.clicks,0);
+  const bad=active.some(x=>x.spends===null||x.cvr===null||x.incompleteIdentity);
+  if(bad)return {kind:"check",total,recipients:[],tests:[],reason:"有点击活动的身份、花费或转化率不完整，先核对数据。"};
+  if(total>20&&active.length&&active.every(x=>x.cvr===0))return {kind:"pause",total,recipients:[],tests:[],reason:"全部有点击活动的转化率均为 0%，先暂停该关键词投放并检查与商品的相关性。"};
+  if(total<20)return {kind:"hold",total,recipients:[],tests:[],reason:"该关键词在当前店铺的全部活动合计尚未达到 20 次点击，继续观察。"};
+  if(active.length<2)return {kind:"hold",total,recipients:[],tests:[],reason:"只有一个有点击的活动，维持当前投放并继续观察。"};
+  const ranked=[...active].sort((a,b)=>b.cvr-a.cvr||b.clicks-a.clicks||a.name.localeCompare(b.name,"zh-CN"));
+  const spread=ranked[0].cvr>0?(ranked[0].cvr-ranked[ranked.length-1].cvr)/ranked[0].cvr:0;
+  if(spread<0.5)return {kind:"hold",total,spread,recipients:[],tests:[],reason:"最高与最低转化率相差不足 50%，维持当前活动分布并继续观察。"};
+  const positive=ranked.filter(x=>x.cvr>0);
+  const cutoff=positive[Math.min(active.length===2?0:1,positive.length-1)]?.cvr;
+  const candidates=positive.filter(x=>x.cvr>=cutoff);
+  const small=x=>x.clicks<=5||x.clicks/total<0.1;
+  const recipients=candidates.filter(x=>!small(x));
+  const tests=candidates.filter(x=>small(x));
+  if(!recipients.length)return {kind:"hold",total,spread,recipients:[],tests,reason:"高转化候选活动的点击样本都较少，先小范围测试并等待更多点击。"};
+  return {kind:"focus",total,spread,recipients,tests,reason:recipients.length>1?"建议将该关键词的承接集中在转化率最高的活动中；并列第二的活动一并保留。":tests.length?"建议以数据较充分的高转化活动承接该关键词；小样本高转化活动继续小范围观察。":"建议将该关键词的承接集中在最高转化率活动中。"};
+}
 function renderRecommendations(profile,items){
   const container=textNode("div","reco-grid","");
-  const eligible=items.filter(x=>x.clicks>=20&&x.spends!==null&&x.cvr!==null&&x.cvr>0&&!x.incompleteIdentity).sort((a,b)=>b.cvr-a.cvr);
-  const winner=eligible.length>=2&&eligible[0].cvr>eligible[1].cvr?eligible[0].key:null;
+  const decision=recommendationDecision(items);
+  if(decision.kind==="focus"||decision.kind==="pause"){
+    const focus=textNode("section","focus-advice"+(decision.kind==="pause"?" pause":""),"");
+    const names=decision.recipients.map(x=>"「"+x.portfolio+" / "+x.name+"」").join("、");
+    focus.append(textNode("strong","",decision.kind==="pause"?"建议先暂停该关键词投放":"关键词集中承接建议"),
+      textNode("div","",decision.kind==="pause"?decision.reason:"该词在本店铺全部活动共 "+fmtInt(decision.total)+" 次点击，最高与最低转化率相差 "+(decision.spread*100).toFixed(1)+"%。建议将该词承接集中到 "+names+"。"+(decision.tests.length?"高转化小样本活动继续小范围测试。":"")),
+      textNode("div","reco-metrics","只调整该关键词的承接；执行前核对实际投放词、匹配方式及否定设置。"));
+    container.append(focus);
+  }
   for(const item of items){
-    let kind="test",status="保留测试",reason="样本或对照不足，继续观察。";
+    let kind="test",status="维持观察",reason=decision.reason;
     if(item.clicks===0){kind="check";status="样本不足";reason="该活动当前筛选范围内没有点击。";}
-    else if(item.cvr===null||item.spends===null||item.incompleteIdentity){kind="check";status="数据待核对";reason="活动身份或花费／转化率不完整，暂不提供操作建议。";}
-    else if(item.cvr===0&&item.clicks>=20){kind="check";status="数据待核对";reason="零转化且达到 20 点击；归因成熟度未核实，暂不执行暂停／否定。";}
-    else if(winner===item.key){kind="good";status="主推并倾斜候选";reason="同店铺同词的合格活动中转化率最高；须人工复核。";}
-    else if(winner&&item.clicks>=20){kind="reduce";status="降低出价／限流候选";reason="同店铺同词有转化率更高的合格活动；须人工复核。";}
+    else if(item.cvr===null||item.spends===null||item.incompleteIdentity){kind="check";status="数据待核对";reason="活动身份、花费或转化率不完整，暂不提供操作建议。";}
+    else if(decision.kind==="check"){kind="check";status="数据待核对";}
+    else if(decision.kind==="pause"){kind="reduce";status="暂停该词投放候选";}
+    else if(decision.kind==="focus"&&decision.recipients.some(x=>x.key===item.key)){kind="good";status="集中承接候选";}
+    else if(decision.tests.some(x=>x.key===item.key)){kind="test";status="小范围测试";}
+    else if(decision.kind==="focus"){kind="reduce";status="收敛该词流量候选";reason="该词已有更合适的承接活动，建议逐步减少本活动中该词的流量，避免影响活动内其他搜索词。";}
     const card=textNode("details","reco-detail "+kind,"");
     const summary=textNode("summary","","");
     const title=textNode("span","reco-title","");
@@ -301,8 +337,8 @@ function drawShop(profile,items){
   card.open=openShops.has(profile.key);
   const summary=textNode("summary","","");
   const main=textNode("span","shop-summary-main","");
-  const pending=items.filter(x=>x.spends===null||x.cvr===null||x.incompleteIdentity||(x.cvr===0&&x.clicks>=20)).length;
-  main.append(textNode("span","shop-name",profile.shop+" · "+profile.site+" / "+profile.country),
+  const pending=items.filter(x=>x.clicks>0&&(x.spends===null||x.cvr===null||x.incompleteIdentity)).length;
+  main.append(textNode("span","shop-name",uploadMode?profile.shop:profile.shop+" · "+profile.site+" / "+profile.country),
               textNode("span","shop-meta",fmtInt(items.reduce((n,x)=>n+x.clicks,0))+" 点击 · "+items.length+" 个广告活动 · "+profile.currency+" 花费"+(pending?" · "+pending+" 项待核对":"")));
   summary.append(main,textNode("span","disclosure-caret","›"));
   const suggestions=textNode("div","suggestions","");
@@ -315,11 +351,11 @@ function render(){
   pinnedNode=null;hideTooltip(true);
   const source=filteredRows(),terms=aggregateTerms(source);
   const term=renderKeywordFilter(terms);
-  el("filterStatus").textContent=(PAYLOAD.preview?"版式预览 · 模拟数据":"本次报告")+" · "+PAYLOAD.timezone+" · "+fmtInt(terms.length)+" 个可选关键词";
+  el("filterStatus").textContent=uploadMode?"上传表格 · "+fmtInt(terms.length)+" 个可选关键词 · "+fmtInt(PAYLOAD.meta.validRows)+" 条有效明细":(PAYLOAD.preview?"版式预览 · 模拟数据":"本次报告")+" · "+PAYLOAD.timezone+" · "+fmtInt(terms.length)+" 个可选关键词";
   el("selectedTerm").textContent=term?.query||"—";
   const facts=el("termFacts"),charts=el("charts");facts.replaceChildren();charts.replaceChildren();
-  el("detailNote").textContent=term?"按店铺／站点分开展示原币花费；橙线为点击加权转化率。悬停、聚焦或点击图形可查看具体数值。":"当前筛选没有可展示的客户搜索词。";
-  if(!term){charts.append(textNode("div","empty","请调整店铺或更多筛选条件"));return;}
+  el("detailNote").textContent=term?(uploadMode?"蓝柱为原币花费，橙线为点击加权转化率。悬停、聚焦或点击图形可查看具体数值。":"按店铺／站点分开展示原币花费；橙线为点击加权转化率。悬停、聚焦或点击图形可查看具体数值。") :"当前筛选没有可展示的客户搜索词。";
+  if(!term){charts.append(textNode("div","empty",uploadMode?"没有可展示的客户搜索词":"请调整店铺或更多筛选条件"));return;}
   facts.append(textNode("span","term-fact","当前第 "+fmtInt(terms.indexOf(term)+1)+" 位"),textNode("span","term-fact",fmtInt(term.clicks)+" 次点击"));
   const termRows=source.filter(r=>r.query.trim().toLocaleLowerCase("en")===term.key);
   const groups=[];
@@ -343,7 +379,14 @@ el("resetFilters").addEventListener("click",()=>{Object.assign(state,{store:"",p
 document.addEventListener("click",event=>{if(!event.target.closest(".chart-hit")){pinnedNode=null;hideTooltip(true);}});
 window.addEventListener("scroll",()=>{pinnedNode=null;hideTooltip(true);},{passive:true});
 window.addEventListener("resize",()=>{pinnedNode=null;hideTooltip(true);render();},{passive:true});
-if(PAYLOAD.preview)el("pageFooter").textContent="跨境吴老师 · 模拟数据，仅供版式预览 · 单文件离线看板";
+if(uploadMode){
+  document.body.classList.add("upload-mode");
+  el("scopeDate").parentElement.remove();
+  el("storeFilter").closest(".filter-card").remove();
+  el("advancedFilters").remove();
+  el("resetFilters").remove();
+  el("pageFooter").textContent="跨境吴老师 · 上传的 Amazon Ads 搜索词报表 · 单文件离线看板";
+}else if(PAYLOAD.preview)el("pageFooter").textContent="跨境吴老师 · 模拟数据，仅供版式预览 · 单文件离线看板";
 renderFilters();render();
 </script>
 </body>

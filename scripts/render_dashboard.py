@@ -17,6 +17,7 @@ from pathlib import Path
 import re
 import sys
 from typing import Optional
+from upload_report import normalize_upload
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,7 +25,7 @@ TEMPLATE = ROOT / "assets" / "dashboard_template.html"
 LOGO = ROOT / "assets" / "logo.jpg"
 WINDOWS = ("7天", "14天", "本月", "上月")
 # Bumped only when the reviewed canonical template intentionally changes.
-TEMPLATE_SHA256 = "473f71f36eb715896fff840902f0c293dd55f0fcbe9ea264bbde4b5293ff0352"
+TEMPLATE_SHA256 = "83d759f599e1356377f6fd40cc445c660e523e2be7718dbae2a793a1552cb86b"
 
 
 class InputError(ValueError):
@@ -208,7 +209,7 @@ def normalize(raw: dict) -> dict:
         if not clicks.is_integer():
             raise InputError(f"rows[{index}].clicks 必须为整数")
         spends = optional_number(row.get("spends"), f"rows[{index}].spends")
-        cvr = optional_number(row.get("cvr"), f"rows[{index}].cvr", 100)
+        cvr = optional_number(row.get("cvr"), f"rows[{index}].cvr")
         portfolio_status = row.get("portfolioStatus")
         if portfolio_status == "unassigned":
             if row.get("portfolioRef") is not None:
@@ -255,15 +256,15 @@ def normalize(raw: dict) -> dict:
         count = row_counts[key]
         if (status == "zero") != (count == 0):
             raise InputError("coverage 状态与实际明细行数冲突")
-    return {"sites": sites, "dateWindows": [w for w in windows if w["key"] == selected_window],
+    return {"mode": "mcp", "sites": sites, "dateWindows": [w for w in windows if w["key"] == selected_window],
             "profiles": profiles, "rows": rows, "initialWindow": selected_window,
             "timezone": timezone,
             "initialSelection": {"date": selected_window, "site": scope["site"],
                                  "country": scope["country"], "store": ""}}
 
 
-def render(raw: dict, preview: bool = False) -> bytes:
-    payload = normalize(raw)
+def render(raw: dict, preview: bool = False, upload: bool = False) -> bytes:
+    payload = raw if upload else normalize(raw)
     payload["preview"] = preview
     template_bytes = TEMPLATE.read_bytes()
     digest = hashlib.sha256(template_bytes).hexdigest()
@@ -285,22 +286,24 @@ def render(raw: dict, preview: bool = False) -> bytes:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input", required=True, type=Path, help="经领星 MCP 验证的规范化 JSON")
+    source_group = parser.add_mutually_exclusive_group(required=True)
+    source_group.add_argument("--input", type=Path, help="经领星 MCP 验证的规范化 JSON")
+    source_group.add_argument("--upload", type=Path, help="上传的 Amazon Ads 搜索词 CSV 或 XLSX")
     parser.add_argument("--output", required=True, type=Path, help="单文件离线 HTML，必须在 Skill 包外")
     parser.add_argument("--check", action="store_true", help="只比较既有 HTML 与标准渲染结果")
     parser.add_argument("--preview", action="store_true", help="仅供包外合成数据模拟，页面标记为模拟数据")
     args = parser.parse_args()
     try:
-        source = args.input.resolve()
+        source = (args.upload or args.input).resolve()
         output = args.output.resolve()
         if source == output:
             raise InputError("HTML 输出不能覆盖本次报告输入 JSON")
         if ROOT == source or ROOT in source.parents:
-            raise InputError("含源身份的输入 JSON 不得写入公开 Skill 包")
+            raise InputError("源报告不得写入公开 Skill 包")
         if ROOT == output or ROOT in output.parents:
             raise InputError("真实看板输出不得写入公开 Skill 包")
-        raw = require_dict(json.loads(source.read_text(encoding="utf-8")), "输入 JSON")
-        generated = render(raw, preview=args.preview)
+        raw = normalize_upload(source) if args.upload else require_dict(json.loads(source.read_text(encoding="utf-8")), "输入 JSON")
+        generated = render(raw, preview=args.preview, upload=bool(args.upload))
         if args.check:
             if output.read_bytes() != generated:
                 raise InputError("既有 HTML 与标准模板渲染结果不一致")
@@ -310,7 +313,7 @@ def main() -> int:
             output.write_bytes(generated)
             print(f"PASS: {output} ({len(generated)} bytes)")
         return 0
-    except (InputError, OSError, json.JSONDecodeError, UnicodeError) as error:
+    except (InputError, ValueError, OSError, json.JSONDecodeError, UnicodeError) as error:
         print(f"STOP: {error}", file=sys.stderr)
         return 2
 
