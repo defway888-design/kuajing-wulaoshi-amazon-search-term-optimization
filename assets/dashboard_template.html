@@ -49,6 +49,9 @@ h2{margin:0;font-size:19px;line-height:1.3;font-weight:800}
 .focus-advice{grid-column:1/-1;padding:12px 14px;border:1px solid rgba(255,255,255,.36);border-left:5px solid #39d98a;border-radius:9px;background:rgba(53,23,101,.7);display:grid;gap:5px;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
 .focus-advice strong{font-size:14px;color:#fff}
 .focus-advice.pause{border-left-color:#ff7a1a}
+.focus-rationale{border-top:1px solid var(--line);padding-top:6px}
+.focus-rationale>summary{cursor:pointer;font-weight:700}
+.focus-rationale>div{margin-top:6px}
 .upload-mode .primary-grid{grid-template-columns:minmax(0,1fr)}
 .empty{padding:28px 12px;text-align:center;font-weight:800}
 .footer{padding:16px 4px;text-align:center;font-size:12px;color:#fff}
@@ -87,11 +90,14 @@ h2{margin:0;font-size:19px;line-height:1.3;font-weight:800}
 .reco-detail{min-width:0;border:1px solid var(--line);border-left:5px solid var(--blue);border-radius:8px;background:rgba(53,23,101,.54);overflow:hidden}
 .reco-detail.good{border-left-color:#39d98a}.reco-detail.reduce{border-left-color:var(--orange)}.reco-detail.check{border-left-color:var(--yellow)}
 .reco-detail>summary{display:grid;gap:4px;list-style:none;cursor:pointer;padding:10px 12px}
+.reco-detail>summary::after{content:"查看依据";font-size:11px;color:#fff}
+.reco-detail[open]>summary::after{content:"收起依据"}
 .reco-title{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0}
 .reco-name{font-size:12px;font-weight:800;overflow-wrap:anywhere}
 .reco-tag{flex:none;margin:0;white-space:nowrap}
 .reco-metrics{font-size:11px;color:#fff;overflow-wrap:anywhere}
 .reco-reason{border-top:1px solid var(--line);padding:9px 12px 11px;font-size:12px;line-height:1.5}
+.reco-reason .reco-metrics{display:block;margin-bottom:6px}
 @media(max-width:900px){.primary-grid{grid-template-columns:1fr}.advanced-grid{grid-template-columns:1fr 1fr}.reco-grid{grid-template-columns:1fr}}
 @media(max-width:650px){.advanced-grid{grid-template-columns:1fr}.shop-details>summary{align-items:flex-start}.reco-title{flex-wrap:wrap}.scope-row{gap:6px}}
 </style>
@@ -300,7 +306,7 @@ function recommendationDecision(items){
   const recipients=candidates.filter(x=>!small(x));
   const tests=candidates.filter(x=>small(x));
   if(!recipients.length)return {kind:"hold",total,spread,recipients:[],tests,reason:"高转化候选活动的点击样本都较少，先小范围测试并等待更多点击。"};
-  return {kind:"focus",total,spread,recipients,tests,reason:recipients.length>1?"建议将该关键词的承接集中在转化率最高的活动中；并列第二的活动一并保留。":tests.length?"建议以数据较充分的高转化活动承接该关键词；小样本高转化活动继续小范围观察。":"建议将该关键词的承接集中在最高转化率活动中。"};
+  return {kind:"focus",total,spread,recipients,tests,reason:recipients.length>1?"优先保留转化率排名靠前且点击样本充分的活动作为承接候选；第二名并列时保留并列候选。":tests.length?"样本充分的高转化活动可承接；小样本高转化活动继续小范围观察。":"优先将该关键词集中到样本充分、转化率最高的活动。"};
 }
 function renderRecommendations(profile,items){
   const container=textNode("div","reco-grid","");
@@ -308,9 +314,13 @@ function renderRecommendations(profile,items){
   if(decision.kind==="focus"||decision.kind==="pause"){
     const focus=textNode("section","focus-advice"+(decision.kind==="pause"?" pause":""),"");
     const names=decision.recipients.map(x=>"「"+x.portfolio+" / "+x.name+"」").join("、");
-    focus.append(textNode("strong","",decision.kind==="pause"?"建议先暂停该关键词投放":"关键词集中承接建议"),
-      textNode("div","",decision.kind==="pause"?decision.reason:"该词在本店铺全部活动共 "+fmtInt(decision.total)+" 次点击，最高与最低转化率相差 "+(decision.spread*100).toFixed(1)+"%。建议将该词承接集中到 "+names+"。"+(decision.tests.length?"高转化小样本活动继续小范围测试。":"")),
+    const testNames=decision.tests.map(x=>"「"+x.portfolio+" / "+x.name+"」").join("、");
+    const finalAdvice=decision.kind==="pause"?"建议先暂停该关键词的投放，并检查其与商品的相关性。":"建议将该关键词集中承接在 "+names+"。"+(testNames?testNames+"继续小范围测试。":"");
+    const rationale=textNode("details","focus-rationale","");
+    rationale.append(textNode("summary","","查看判断依据"),
+      textNode("div","",decision.kind==="pause"?"该词在本店铺全部活动共 "+fmtInt(decision.total)+" 次点击，全部有点击活动的转化率均为 0%。":"该词在本店铺全部活动共 "+fmtInt(decision.total)+" 次点击，最高与最低转化率相差 "+(decision.spread*100).toFixed(1)+"%。"+decision.reason),
       textNode("div","reco-metrics","只调整该关键词的承接；执行前核对实际投放词、匹配方式及否定设置。"));
+    focus.append(textNode("strong","",decision.kind==="pause"?"暂停投放建议":"集中承接建议"),textNode("div","",finalAdvice),rationale);
     container.append(focus);
   }
   for(const item of items){
@@ -326,8 +336,10 @@ function renderRecommendations(profile,items){
     const summary=textNode("summary","","");
     const title=textNode("span","reco-title","");
     title.append(textNode("span","reco-name",item.portfolio+" / "+item.name),textNode("span","reco-tag",status));
-    summary.append(title,textNode("span","reco-metrics",fmtInt(item.clicks)+" 点击 · "+profile.currency+" "+fmtMoney(item.spends)+" 花费 · "+fmtRate(item.cvr,item.clicks)+" 转化率"));
-    card.append(summary,textNode("div","reco-reason",reason));
+    summary.append(title);
+    const detail=textNode("div","reco-reason","");
+    detail.append(textNode("span","reco-metrics",fmtInt(item.clicks)+" 点击 · "+profile.currency+" "+fmtMoney(item.spends)+" 花费 · "+fmtRate(item.cvr,item.clicks)+" 转化率"),textNode("div","",reason));
+    card.append(summary,detail);
     container.append(card);
   }
   return container;
@@ -351,7 +363,7 @@ function render(){
   pinnedNode=null;hideTooltip(true);
   const source=filteredRows(),terms=aggregateTerms(source);
   const term=renderKeywordFilter(terms);
-  el("filterStatus").textContent=uploadMode?"上传表格 · "+fmtInt(terms.length)+" 个可选关键词 · "+fmtInt(PAYLOAD.meta.validRows)+" 条有效明细":(PAYLOAD.preview?"版式预览 · 模拟数据":"本次报告")+" · "+PAYLOAD.timezone+" · "+fmtInt(terms.length)+" 个可选关键词";
+  el("filterStatus").textContent=uploadMode?(PAYLOAD.preview?"模拟数据 · 上传表格":"上传表格")+" · "+fmtInt(terms.length)+" 个可选关键词 · "+fmtInt(PAYLOAD.meta.validRows)+" 条有效明细":(PAYLOAD.preview?"版式预览 · 模拟数据":"本次报告")+" · "+PAYLOAD.timezone+" · "+fmtInt(terms.length)+" 个可选关键词";
   el("selectedTerm").textContent=term?.query||"—";
   const facts=el("termFacts"),charts=el("charts");facts.replaceChildren();charts.replaceChildren();
   el("detailNote").textContent=term?(uploadMode?"蓝柱为原币花费，橙线为点击加权转化率。悬停、聚焦或点击图形可查看具体数值。":"按店铺／站点分开展示原币花费；橙线为点击加权转化率。悬停、聚焦或点击图形可查看具体数值。") :"当前筛选没有可展示的客户搜索词。";
@@ -385,7 +397,7 @@ if(uploadMode){
   el("storeFilter").closest(".filter-card").remove();
   el("advancedFilters").remove();
   el("resetFilters").remove();
-  el("pageFooter").textContent="跨境吴老师 · 上传的 Amazon Ads 搜索词报表 · 单文件离线看板";
+  el("pageFooter").textContent=PAYLOAD.preview?"跨境吴老师 · 模拟数据，仅供版式预览 · 单文件离线看板":"跨境吴老师 · 上传的 Amazon Ads 搜索词报表 · 单文件离线看板";
 }else if(PAYLOAD.preview)el("pageFooter").textContent="跨境吴老师 · 模拟数据，仅供版式预览 · 单文件离线看板";
 renderFilters();render();
 </script>

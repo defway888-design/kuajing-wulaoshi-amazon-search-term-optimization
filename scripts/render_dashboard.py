@@ -25,7 +25,7 @@ TEMPLATE = ROOT / "assets" / "dashboard_template.html"
 LOGO = ROOT / "assets" / "logo.jpg"
 WINDOWS = ("7天", "14天", "本月", "上月")
 # Bumped only when the reviewed canonical template intentionally changes.
-TEMPLATE_SHA256 = "83d759f599e1356377f6fd40cc445c660e523e2be7718dbae2a793a1552cb86b"
+TEMPLATE_SHA256 = "2cebcd6df7c03c589100e8b2abab2d395668765eb99a7bbae4e4ec3015b0d8da"
 
 
 class InputError(ValueError):
