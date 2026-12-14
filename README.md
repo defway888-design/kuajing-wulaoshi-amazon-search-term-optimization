@@ -2,6 +2,8 @@
 
 运行时先在**当前对话**选择领星 MCP 或上传表格。领星模式按日期和国家读取全部授权店铺；上传模式读取本次指定的 Amazon Ads 商品推广搜索词 CSV/XLSX。两种模式共用同一关键词建议规则及固定母版，交付单文件离线 HTML“跨境吴老师AMAZON广告搜索词优化看板”。
 
+适用于能够读取完整 Skill 包、具备所选数据源与 Python 3.8+ 执行能力、并可交付文件的 AI Agent。`SKILL.md` 是业务规则入口；`agents/openai.yaml` 只是支持该格式的平台使用的可选界面配置，`$Skill` 快捷语法不是运行前提。
+
 ## 运行前准备
 
 使用领星模式时，在自己的执行平台配置并授权领星 MCP，确保可以调用广告授权店铺查询 `ad_auth_shops` 与广告搜索词报告 `ad_campaign_search_term_report`。Skill 验证工具、连接和广告授权；广告组合名称还须由报告直接提供或经当前领星身份工具可靠映射。上传模式不需要领星 MCP，但必须提供本次商品推广搜索词 CSV/XLSX；两种模式均不自动使用本机历史表格补位。
@@ -53,7 +55,7 @@
 ## 仓库文件
 
 - [SKILL.md](SKILL.md)：执行流程。
-- [agents/openai.yaml](agents/openai.yaml)：支持该格式的平台使用的可选品牌显示与启动提示。
+- [agents/openai.yaml](agents/openai.yaml)：仅供支持该格式的平台显示品牌和启动提示；不承载通用业务规则。
 - [references/data_contract.md](references/data_contract.md)：完整覆盖、清洗、筛选、聚合与建议口径。
 - [references/recommendation_rules.md](references/recommendation_rules.md)：两种模式共用的关键词建议规则。
 - [references/upload_contract.md](references/upload_contract.md)：上传报表字段和清洗口径。
