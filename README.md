@@ -12,18 +12,20 @@
 
 ## 首次安装
 
-本仓库为公开仓库。将以下整段指令发送给 Codex：
+本仓库为公开仓库。将以下整段指令发送给你使用的 AI Agent：
 
 ```text
 请从 https://github.com/defway888-design/kuajing-wulaoshi-amazon-search-term-optimization 安装跨境吴老师 AMAZON 广告搜索词优化 Skill。
 ```
 
-安装后按 Codex 的提示重新加载 Skill；若客户端要求重启，则关闭并重新打开 Codex。
+若当前平台不支持原生 Skill 安装，可将仓库完整文件载入该平台的项目规则、知识库或文件上下文；执行时须能读取 `SKILL.md` 及其引用资源，并具备本 Skill 要求的数据接口或工具。
+
+安装后按当前 AI Agent 的提示重新加载 Skill；若客户端要求重启，则按该平台的方式重新打开会话。
 
 ## 启动
 
 ```text
-使用 $kuajing-wulaoshi-amazon-search-term-optimization 生成跨境吴老师AMAZON广告搜索词优化看板。
+使用跨境吴老师 AMAZON 广告搜索词优化 Skill 生成看板。
 先问我选择领星 MCP 还是上传表格，再按该模式生成看板。
 ```
 
@@ -51,7 +53,7 @@
 ## 仓库文件
 
 - [SKILL.md](SKILL.md)：执行流程。
-- [agents/openai.yaml](agents/openai.yaml)：品牌显示与启动提示。
+- [agents/openai.yaml](agents/openai.yaml)：支持该格式的平台使用的可选品牌显示与启动提示。
 - [references/data_contract.md](references/data_contract.md)：完整覆盖、清洗、筛选、聚合与建议口径。
 - [references/recommendation_rules.md](references/recommendation_rules.md)：两种模式共用的关键词建议规则。
 - [references/upload_contract.md](references/upload_contract.md)：上传报表字段和清洗口径。
